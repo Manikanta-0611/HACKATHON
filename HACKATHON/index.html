@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Virtual Pollution Intelligence Grid</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+
+  <!-- Google Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+
+  <!-- NAVBAR -->
+  <nav>
+    <div class="logo">VPIG</div>
+    <div class="nav-links">
+      <a onclick="showPage('home')">Home</a>
+      <a onclick="showPage('dashboard')">Dashboard</a>
+      <a onclick="showPage('mapPage')">Pollution Map</a>
+      <a onclick="showPage('alerts')">Healthcare Alerts</a>
+      <a onclick="showPage('graphPage')">Air Pollution Graph</a>
+      <a onclick="showPage('about')" >About</a>
+
+
+    </div>
+  </nav>
+  <div>
+
+  <!-- HOME PAGE -->
+  <section id="home" class="page active">
+    <div class="hero">
+      <div class="glow-icon">⚡</div>
+      <h1>Virtual Pollution<br><span>Intelligence Grid</span></h1>
+      <p>
+        A smart environmental monitoring system that detects pollution
+        patterns and predicts spread using open datasets and AI simulations.
+      </p>
+      <div class="buttons">
+        <button onclick="showPage('dashboard')" class="primary-btn">Open Dashboard →</button>
+        <button onclick="showPage('mapPage')" class="secondary-btn">View Map</button>
+      </div>
+      <div class="weather-container" style="margin-left: 35%; margin-top: 4%;" >
+    <div class="search-box">
+        <input type="text" id="cityInput" placeholder="Search city...">
+        <div class="suggestions" id="suggestions"></div>
+    </div>
+
+    <div class="weather-info" id="weatherInfo">
+        <h2 id="cityName"></h2>
+        <img id="weatherIcon" src="" alt="Weather Icon">
+        <div class="temp" id="temperature"></div>
+        <p id="condition"></p>
+
+        <div class="details">
+            <div>💧 <span id="humidity"></span></div>
+            <div>🌬️ <span id="wind"></span></div>
+        </div>
+    </div>
+</div>
+    </div>
+
+
+    <!-- MAJOR POLLUTANTS SECTION -->
+<div class="pollutant-section">
+  <h3 class="section-title">Major Air Pollutants</h3>
+
+  <div class="pollutant-grid">
+
+    <div class="pollutant-card">
+      <div class="pollutant-info">
+        <h4>PM2.5</h4>
+        <p>Fine Particles</p>
+      </div>
+      <div class="pollutant-value">
+        <span id="pm25Card">--</span>
+        <small>µg/m³</small>
+      </div>
+    </div>
+
+    <div class="pollutant-card">
+      <div class="pollutant-info">
+        <h4>PM10</h4>
+        <p>Coarse Particles</p>
+      </div>
+      <div class="pollutant-value">
+        <span id="pm10Card">--</span>
+        <small>µg/m³</small>
+      </div>
+    </div>
+
+    <div class="pollutant-card">
+      <div class="pollutant-info">
+        <h4>CO</h4>
+        <p>Carbon Monoxide</p>
+      </div>
+      <div class="pollutant-value">
+        <span id="coCard">--</span>
+        <small>ppm</small>
+      </div>
+    </div>
+
+    <div class="pollutant-card">
+      <div class="pollutant-info">
+        <h4>SO2</h4>
+        <p>Sulfur Dioxide</p>
+      </div>
+      <div class="pollutant-value">
+        <span id="so2Card">--</span>
+        <small>ppb</small>
+      </div>
+    </div>
+
+    <div class="pollutant-card">
+      <div class="pollutant-info">
+        <h4>NO2</h4>
+        <p>Nitrogen Dioxide</p>
+      </div>
+      <div class="pollutant-value">
+        <span id="no2Card">--</span>
+        <small>ppb</small>
+      </div>
+    </div>
+
+    <div class="pollutant-card">
+      <div class="pollutant-info">
+        <h4>O3</h4>
+        <p>Ozone</p>
+      </div>
+      <div class="pollutant-value">
+        <span id="o3Card">--</span>
+        <small>ppb</small>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+    <div class="aqi-card">
+      <h3>City Average AQI</h3>
+      <h2 id="aqiValue">--</h2>
+      <p id="aqiStatus"></p>
+    </div>
+  </section>
+  
+
+  <!-- DASHBOARD -->
+  <section id="dashboard" class="page">
+    <h2>Pollution Dashboard</h2>
+
+    <div class="card-grid">
+      <div class="card">
+        <h3>PM2.5</h3>
+        <p id="pm25"></p>
+      </div>
+      <div class="card">
+        <h3>CO2</h3>
+        <p id="co2"></p>
+      </div>
+      <div class="card">
+        <h3>NO2</h3>
+        <p id="no2"></p>
+      </div>
+      <div class="card severity-card">
+        <h3>Severity</h3>
+        <p id="severityLevel"></p>
+      </div>
+    </div>
+
+    <div class="chart-container">
+      <canvas id="trendChart"></canvas>
+    </div>
+  </section>
+
+  <!-- MAP PAGE -->
+  <section id="mapPage" class="page">
+    <h2>Pollution Heat Map</h2>
+    <div id="map"></div>
+  </section>
+
+  <!-- ALERTS -->
+  <section id="alerts" class="page">
+    <h2>Active Alerts</h2>
+    <div id="alertContainer"></div>
+<div class="container">
+    <h2>AQI Health Risk Predictor</h2>
+
+    <div class="form-group">
+        <input type="text" id="healthCityInput" placeholder="Enter City">
+        <input type="number" id="ageInput" placeholder="Enter Age">
+        
+        <select id="asthmaInput">
+            <option value="no">Do you have Asthma? - No</option>
+            <option value="yes">Yes</option>
+        </select>
+
+        <button onclick="getAQI()">Predict Health Risk</button>
+    </div>
+
+    <div class="result-card" id="resultCard">
+        <h3 id="cityName"></h3>
+        <h2 id="riskScore"></h2>
+        <p id="healthAdvice"></p>
+    </div>
+
+    <canvas id="aqiChart"></canvas>
+
+</div>
+  </section>
+
+  <!-- ABOUT -->
+  <section id="about" class="page">
+    <h2>About Project</h2>
+  <h2 class="vpig-about-title">🌍 About Virtual Pollution Intelligence Grid</h2>
+
+  <div class="vpig-about-grid">
+
+    <div class="vpig-about-card">
+      <h3>🌱 What is VPIG?</h3>
+      <p>
+        The <strong>Virtual Pollution Intelligence Grid (VPIG)</strong> is a
+        software-based environmental monitoring platform that analyzes and
+        predicts air pollution without relying on physical sensors or IoT
+        devices. Using open datasets, real-time APIs, and intelligent simulations,
+        VPIG provides a virtual yet powerful view of urban air quality.
+      </p>
+    </div>
+
+    <div class="vpig-about-card">
+      <h3>📊 How It Works</h3>
+      <p>
+        VPIG simulates key air pollution parameters such as
+        <strong>PM2.5, PM10, CO, and NO₂</strong> through a backend intelligence
+        system. The processed data is displayed using interactive dashboards,
+        graphs, and pollution maps, making complex environmental data easy to
+        understand for everyone.
+      </p>
+    </div>
+
+    <div class="vpig-about-card">
+      <h3>🏥 Health & Safety</h3>
+      <p>
+        VPIG integrates a healthcare alert system that evaluates pollution impact
+        based on <strong>AQI levels, age, and respiratory conditions</strong>.
+        It generates personalized health risk insights and safety recommendations,
+        helping users take preventive action against pollution-related health risks.
+      </p>
+    </div>
+
+    <div class="vpig-about-card">
+      <h3>🌍 Vision & Impact</h3>
+      <p>
+        Designed for <strong>smart cities and sustainable development</strong>,
+        VPIG offers a scalable and cost-effective alternative to traditional
+        monitoring systems. By combining environmental intelligence with health
+        awareness, VPIG supports informed decision-making for a cleaner and
+        healthier future.
+      </p>
+    </div>
+
+  </div>
+  </section>
+
+  <!-- AIR POLLUTION GRAPH PAGE -->
+<section id="graphPage" class="page">
+
+  <div class="container">
+      <h2>Air Pollution Graph</h2>
+
+      <div class="search-box">
+          <input type="text" id="graphCityInput" placeholder="Enter city name">
+          <button onclick="getAirQualityGraph()">Search</button>
+      </div>
+
+      <canvas id="pollutionChart"></canvas>
+  </div>
+<!-- AIR paragraphds-->
+  <div class="section">
+
+  <!-- AQI Summary -->
+  <div class="row">
+    <div class="box">
+      <h3>178</h3>
+      <small>Overall AQI</small>
+    </div>
+    <div class="box">
+      <h3 class="danger">Unhealthy</h3>
+      <small>Status</small>
+    </div>
+    <div class="box">
+      <h3>Delhi</h3>
+      <small>City</small>
+    </div>
+    <div class="box">
+      <h3>2:30 PM</h3>
+      <small>Updated</small>
+    </div>
+  </div>
+
+  <!-- Trend -->
+  <h2 class="title">7-Day Pollution Trend</h2>
+  <div class="box center">Line chart goes here</div>
+
+  <!-- Health -->
+  <h2 class="title">Health Advisory</h2>
+  <div class="row">
+    <div class="box">Avoid outdoor activity if sensitive.</div>
+    <div class="box">Wear mask when AQI is high.</div>
+    <div class="box">Keep windows closed indoors.</div>
+  </div>
+
+  <!-- Pollutants -->
+  <h2 class="title">Pollutant Info</h2>
+  <div class="grid">
+    <div class="box">PM2.5 – Fine harmful particles</div>
+    <div class="box">PM10 – Dust pollutants</div>
+    <div class="box">CO – Vehicle emissions</div>
+    <div class="box">NO2 – Traffic gas</div>
+    <div class="box">O3 – Ground ozone</div>
+    <div class="box">SO2 – Industrial gas</div>
+  </div>
+
+</div>
+
+<footer class="footer">
+  © 2026 VPIG | Virtual Pollution Intelligence Grid
+</footer>
+</section>
+
+
+  <script src="script.js"></script>
+</body>
+</html>
