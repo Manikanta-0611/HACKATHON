@@ -1,4 +1,6 @@
-flask
-flask-cors
-pandas
+Flask
+requests
 numpy
+scikit-learn
+joblib
+python-dotenv

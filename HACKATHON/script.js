@@ -1,9 +1,4 @@
 /***********************
- GLOBAL API KEY
-************************/
-const apiKey = "ec514e0cece940128d8162905262302";
-
-/***********************
  PAGE SWITCH
 ************************/
 function showPage(pageId) {
@@ -34,9 +29,10 @@ let mapLayersLoaded = false;
 async function loadSpreadMap() {
   if (mapLayersLoaded) return; // don't reload every time
   try {
-    const res  = await fetch("http://127.0.0.1:5000/api/spread");
+    const res  = await fetch("/api/spread");
     const data = await res.json();
 
+    if (!res.ok) return;
     function aqiColor(aqi) {
       if (aqi <= 50)  return "#1dd1a1";
       if (aqi <= 100) return "#feca57";
@@ -93,8 +89,13 @@ new Chart(document.getElementById("trendChart"), {
 ************************/
 async function fetchBackendPollution(city = "delhi") {
   try {
-    const res  = await fetch(`http://127.0.0.1:5000/api/pollution?city=${city}`);
+    const res  = await fetch(`/api/pollution?city=${encodeURIComponent(city)}`);
     const data = await res.json();
+
+    if (!res.ok) {
+      document.getElementById("aqiStatus").innerText = data.error || "Live AQI unavailable";
+      return;
+    }
 
     // Dashboard cards
     document.getElementById("pm25").innerText = data.pm25 + " µg/m³";
@@ -128,7 +129,7 @@ async function fetchBackendPollution(city = "delhi") {
 ************************/
 async function loadCityDropdown() {
   try {
-    const res    = await fetch("http://127.0.0.1:5000/api/cities");
+    const res    = await fetch("/api/cities");
     const cities = await res.json();
 
     // Fill graphPage city input as datalist
@@ -163,11 +164,11 @@ async function getAirQualityGraph() {
   const city = document.getElementById("graphCityInput").value.trim() || "Delhi";
 
   try {
-    const res  = await fetch(`http://127.0.0.1:5000/api/trend?city=${city}`);
+    const res  = await fetch(`/api/trend?city=${encodeURIComponent(city)}`);
     const data = await res.json();
 
     if (data.error) {
-      alert("City not found. Try: Delhi, Mumbai, Chennai, Kolkata");
+      alert(data.error);
       return;
     }
 
@@ -242,11 +243,19 @@ const suggestionsBox = document.getElementById("suggestions");
 
 cityInput.addEventListener("input", async () => {
   const q = cityInput.value.trim();
+  suggestionsBox.replaceChildren();
+  suggestionsBox.style.display = "none";
   if (q.length < 2) return;
 
-  const res  = await fetch(`https://api.weatherapi.com/v1/search.json?key=${apiKey}&q=${q}`);
+  const res  = await fetch(`/api/weather/search?q=${encodeURIComponent(q)}`);
   const data = await res.json();
 
+  if (cityInput.value.trim() !== q) return;
+  if (!res.ok) {
+    suggestionsBox.textContent = data.error || "Weather unavailable";
+    suggestionsBox.style.display = "block";
+    return;
+  }
   suggestionsBox.innerHTML = "";
   suggestionsBox.style.display = "block";
 
@@ -259,9 +268,10 @@ cityInput.addEventListener("input", async () => {
 });
 
 async function getWeather(city) {
-  const res  = await fetch(`https://api.weatherapi.com/v1/current.json?key=${apiKey}&q=${city}`);
+  const res  = await fetch(`/api/weather/current?q=${encodeURIComponent(city)}`);
   const data = await res.json();
 
+  if (!res.ok) return alert(data.error || "Weather unavailable");
   document.getElementById("weatherInfo").style.display = "block";
   document.getElementById("cityName").innerText        = `${data.location.name}, ${data.location.country}`;
   document.getElementById("temperature").innerText     = data.current.temp_c + "°C";
@@ -288,8 +298,9 @@ async function getAQI() {
     return;
   }
 
-  const res  = await fetch(`https://api.weatherapi.com/v1/current.json?key=${apiKey}&q=${city}&aqi=yes`);
+  const res  = await fetch(`/api/weather/current?q=${encodeURIComponent(city)}&aqi=yes`);
   const data = await res.json();
+  if (!res.ok || !data.current?.air_quality) return alert(data.error || "Air quality unavailable");
   const air  = data.current.air_quality;
 
   let risk = air["us-epa-index"] * 20;

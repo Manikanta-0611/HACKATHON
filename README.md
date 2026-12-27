@@ -10,7 +10,7 @@ A hackathon dashboard for exploring air quality across Indian cities. Pick a cit
 
 | View | Data behind it |
 | --- | --- |
-| Current conditions | The backend requests WAQI station readings. The browser also uses WeatherAPI for location and weather features. |
+| Current conditions | The backend requests WAQI station readings. Flask also queries WeatherAPI for location and weather features. |
 | City comparison | The API reads up to 30 dated observations per city from `city_day.csv`. |
 | Trend chart | If a city lacks historical data, the backend simulates a series around a current reading. |
 | Seven-day projection | A linear regression uses a row index as its input. It does not learn city-specific weather or emissions patterns. |
@@ -19,26 +19,19 @@ The trend and risk views are demonstrations. Simulated history and model output 
 
 ## Set up a local demo
 
-Use Python 3 in a virtual environment. Run these commands from the repository root. The app imports three packages beyond those listed in `requirements.txt`.
+Use Python 3.11–3.13 in a virtual environment. From the project root run the following commands.
 
 ```sh
 cd backend
-python -m pip install -r requirements.txt requests scikit-learn joblib
+python -m pip install -r requirements.txt
 python train_model.py
 ```
 
-Training creates a local `model.pkl` from the included CSV. Keep the backend terminal in this directory so Flask can load the model.
+Copy [.env.example](backend/.env.example) to `backend/.env`. Set `WAQI_TOKEN` and `WEATHERAPI_KEY` to newly issued values, or supply them through the server environment. Never put them in browser code. Restart Flask after changing keys.
 
-1. In [app.py](backend/app.py), change `CSV_PATH` to `"city_day.csv"` so the server reads the bundled data.
-2. Configure your own WAQI token for `WAQI_TOKEN` and a WeatherAPI key for `apiKey` in [script.js](HACKATHON/script.js). Keep local values out of commits. Move provider calls that require secrets behind the backend before hosting.
-3. Start the API with `python app.py`. Visit [the city list](http://127.0.0.1:5000/api/cities) and check that it contains cities. An empty list usually means the CSV did not load.
-4. From a second terminal at the repository root, serve the frontend.
+Run `python app.py` and open [the dashboard](http://127.0.0.1:5000/). Flask serves both the site and the API. The client loads Chart.js and Leaflet from CDNs. Without keys, the local dataset and trained model still work for supported cities. Live endpoints return 503 until configured.
 
-```sh
-python -m http.server 8000 --bind 127.0.0.1 --directory HACKATHON
-```
-
-Open [the dashboard](http://127.0.0.1:8000/). The frontend expects Flask on port 5000 and loads Chart.js and Leaflet from CDNs.
+Run `python -m unittest test_app` from the backend folder after training. The tests use mocked providers. For public hosting, limit access to the live endpoints and redact query strings in outbound HTTP logs.
 
 ## Explore the data
 

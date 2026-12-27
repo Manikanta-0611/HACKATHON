@@ -1,18 +1,20 @@
-from flask import Flask, jsonify, request
-from flask_cors import CORS
-import requests
-import numpy as np
-from sklearn.linear_model import LinearRegression
-from datetime import datetime, timedelta
 import csv
+import os
+from datetime import datetime, timedelta
+from pathlib import Path
+from urllib.parse import quote
+
 import joblib
+import numpy as np
+import requests
+from dotenv import load_dotenv
+from flask import Flask, jsonify, request, send_from_directory
 
-app = Flask(__name__)
-CORS(app)
-
-WAQI_TOKEN = "325398a707c0cf700dc9be7bd2b5ccee039790c6"
-
-CSV_PATH = r"C:\Users\dhanu\OneDrive\Desktop\backend\city_day.csv"
+BASE = Path(__file__).resolve().parent
+load_dotenv(BASE / ".env")
+FRONTEND = BASE.parent / "HACKATHON"
+app = Flask(__name__, static_folder=None)
+CSV_PATH = BASE / "city_day.csv"
 df = None
 
 # ─────────────────────────────────────────
@@ -36,7 +38,7 @@ def load_dataset():
         print(f"✅ Dataset loaded: {len(df)} rows")
         cities = sorted(list(set(r["City"] for r in df)))
         print(f"✅ Cities found: {cities}")
-    except Exception as e:
+    except Exception:
         import traceback
         traceback.print_exc()
         print(f"❌ Dataset load failed: {e}")
@@ -48,13 +50,73 @@ load_dataset()
 # ─────────────────────────────────────────
 # HELPER: WAQI live fetch
 # ─────────────────────────────────────────
+class ProviderError(Exception):
+    def __init__(self, status):
+        self.status = status
+
+
+@app.errorhandler(ProviderError)
+def provider_error(error):
+    message = "Live data is not configured." if error.status == 503 else "Live data is unavailable."
+    return jsonify(error=message), error.status
+
+
+def provider_json(url, params):
+    # Keep URLs and upstream errors (which can include keys) out of responses and logs.
+    try:
+        response = requests.get(url, params=params, timeout=6, allow_redirects=False)
+        if response.status_code != 200:
+            raise ProviderError(502)
+        return response.json()
+    except (requests.RequestException, ValueError):
+        raise ProviderError(502) from None
+
+
 def fetch_waqi(city):
-    url = f"https://api.waqi.info/feed/{city}/?token={WAQI_TOKEN}"
-    res = requests.get(url)
-    data = res.json()
-    if data["status"] != "ok":
+    token = os.getenv("WAQI_TOKEN")
+    if not token:
+        raise ProviderError(503)
+    if not city.strip() or len(city) > 100 or city in {".", ".."}:
         return None
-    return data["data"]
+    data = provider_json("https://api.waqi.info/feed/" + quote(city, safe="") + "/", {"token": token})
+    if not isinstance(data, dict) or data.get("status") != "ok":
+        return None
+    station = data.get("data")
+    if not isinstance(station, dict) or not isinstance(station.get("aqi"), (int, float)):
+        return None
+    return station
+
+
+@app.get("/api/weather/<kind>")
+def weather(kind):
+    query = request.args.get("q", "").strip()
+    if kind not in {"current", "search"} or not 1 <= len(query) <= 100:
+        return jsonify(error="Invalid weather request."), 400
+    key = os.getenv("WEATHERAPI_KEY")
+    if not key:
+        raise ProviderError(503)
+    params = {"key": key, "q": query}
+    if kind == "current":
+        params["aqi"] = "yes" if request.args.get("aqi") == "yes" else "no"
+    data = provider_json(f"https://api.weatherapi.com/v1/{kind}.json", params)
+    if kind == "search":
+        if not isinstance(data, list):
+            raise ProviderError(502)
+        return jsonify([{"name": item["name"], "country": item.get("country", "")}
+                        for item in data if isinstance(item, dict) and item.get("name")])
+    if not isinstance(data, dict) or not isinstance(data.get("current"), dict) or not isinstance(data.get("location"), dict):
+        raise ProviderError(502)
+    current, location = data["current"], data["location"]
+    # Send only fields used by the dashboard, never upstream request metadata.
+    condition = current.get("condition") or {}
+    return jsonify(
+        location={k: location.get(k) for k in ("name", "country")},
+        current={
+            "condition": {k: condition.get(k) for k in ("text", "icon")},
+            **{k: current.get(k) for k in ("temp_c", "humidity", "wind_kph", "air_quality")},
+        },
+    )
+
 
 # ─────────────────────────────────────────
 # HELPER: Severity label
@@ -102,13 +164,12 @@ def get_city_history(city_name):
 # INFERENCE PHASE
 # Load pre-trained model from disk
 # ─────────────────────────────────────────
-import joblib
 
 # Load saved model ONCE when server starts
 try:
-    trained_model = joblib.load("model.pkl")
+    trained_model = joblib.load(BASE / "model.pkl")
     print("✅ Pre-trained model loaded from model.pkl")
-except:
+except Exception:
     trained_model = None
     print("❌ model.pkl not found - run train_model.py first!")
 
@@ -116,9 +177,6 @@ def predict_future(history):
     if trained_model is None:
         print("❌ No trained model available!")
         return []
-
-    # Prepare input for inference
-    X = np.array(range(len(history))).reshape(-1, 1)
 
     # Use pre-trained model — NO training here!
     predictions = []
@@ -137,7 +195,13 @@ def predict_future(history):
 # ─────────────────────────────────────────
 @app.route("/")
 def home():
-    return "VPIG Backend is running"
+    return send_from_directory(FRONTEND, "index.html")
+
+
+@app.get("/script.js")
+@app.get("/style.css")
+def frontend_asset():
+    return send_from_directory(FRONTEND, request.path.lstrip("/"))
 
 @app.route("/api/pollution")
 def pollution_data():
@@ -148,7 +212,7 @@ def pollution_data():
     iaqi = data.get("iaqi", {})
     aqi  = data.get("aqi", 0)
     return jsonify({
-        "city":     data["city"]["name"],
+        "city":     data.get("city", {}).get("name", city),
         "aqi":      aqi,
         "pm25":     iaqi.get("pm25", {}).get("v", "--"),
         "pm10":     iaqi.get("pm10", {}).get("v", "--"),
@@ -182,7 +246,7 @@ def trend_data():
                 "date": day.strftime("%b %d"),
                 "aqi":  max(0, int(base_aqi * (1 + noise)))
             })
-        source = "Live API (city not in dataset)"
+        source = "Simulated from current AQI"
 
     forecast = predict_future(history)
 
@@ -245,4 +309,4 @@ def spread_data():
     return jsonify(results)
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=True)
+    app.run(host="127.0.0.1", port=5000)
