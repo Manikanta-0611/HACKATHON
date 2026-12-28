@@ -115,7 +115,7 @@
       </div>
       <div class="pollutant-value">
         <span id="so2Card">--</span>
-        <small>ppb</small>
+        <small>µg/m³</small>
       </div>
     </div>
 
@@ -126,7 +126,7 @@
       </div>
       <div class="pollutant-value">
         <span id="no2Card">--</span>
-        <small>ppb</small>
+        <small>µg/m³</small>
       </div>
     </div>
 
@@ -137,7 +137,7 @@
       </div>
       <div class="pollutant-value">
         <span id="o3Card">--</span>
-        <small>ppb</small>
+        <small>µg/m³</small>
       </div>
     </div>
 
@@ -145,7 +145,7 @@
 </div>
 
     <div class="aqi-card">
-      <h3>City Average AQI</h3>
+      <h3>Delhi AQI</h3>
       <h2 id="aqiValue">--</h2>
       <p id="aqiStatus"></p><small id="aqiSource"></small>
     </div>
@@ -191,7 +191,7 @@
     <h2>Active Alerts</h2>
     <div id="alertContainer"></div>
 <div class="container">
-    <h2>AQI Health Risk Predictor</h2>
+    <h2>AQI awareness demo</h2>
 
     <div class="form-group">
         <input type="text" id="healthCityInput" placeholder="Enter City">
@@ -202,7 +202,7 @@
             <option value="yes">Yes</option>
         </select>
 
-        <button onclick="getAQI()">Predict Health Risk</button>
+        <button onclick="getAQI()">Show demo score</button>
     </div>
 
     <div class="result-card" id="resultCard">
@@ -250,8 +250,7 @@
       <p>
         VPIG integrates a healthcare alert system that evaluates pollution impact
         based on <strong>AQI levels, age, and respiratory conditions</strong>.
-        It generates personalized health risk insights and safety recommendations,
-        helping users take preventive action against pollution-related health risks.
+        Its illustrative score is not a medical assessment.
       </p>
     </div>
 
@@ -285,36 +284,11 @@
 <!-- AIR paragraphds-->
   <div class="section">
 
-  <!-- AQI Summary -->
-  <div class="row">
-    <div class="box">
-      <h3>178</h3>
-      <small>Overall AQI</small>
-    </div>
-    <div class="box">
-      <h3 class="danger">Unhealthy</h3>
-      <small>Status</small>
-    </div>
-    <div class="box">
-      <h3>Delhi</h3>
-      <small>City</small>
-    </div>
-    <div class="box">
-      <h3>2:30 PM</h3>
-      <small>Updated</small>
-    </div>
-  </div>
-
-  <!-- Trend -->
-  <h2 class="title">7-Day Pollution Trend</h2>
-  <div class="box center">Line chart goes here</div>
-
-  <!-- Health -->
-  <h2 class="title">Health Advisory</h2>
-  <div class="row">
-    <div class="box">Avoid outdoor activity if sensitive.</div>
-    <div class="box">Wear mask when AQI is high.</div>
-    <div class="box">Keep windows closed indoors.</div>
+  <div class="row" aria-live="polite">
+    <div class="box"><h3 id="graphCity">—</h3><small>City</small></div>
+    <div class="box"><h3 id="graphLatest">—</h3><small>Last sample AQI</small></div>
+    <div class="box"><h3 id="graphMean">—</h3><small>Last 7 samples · mean AQI</small></div>
+    <div class="box"><h3 id="graphSource">—</h3><small>Source</small></div>
   </div>
 
   <!-- Pollutants -->

@@ -7,6 +7,7 @@ function showPage(pageId) {
   });
   document.getElementById(pageId).classList.add("active");
 
+  if (pageId === "graphPage" && !trendChartInstance) getAirQualityGraph();
   // Load spread map when map page opens
   if (pageId === "mapPage") {
   setTimeout(() => {
@@ -62,27 +63,28 @@ async function loadSpreadMap() {
 }
 
 /***********************
- DASHBOARD TREND CHART (static placeholder)
+ HISTORICAL DASHBOARD TREND
 ************************/
-new Chart(document.getElementById("trendChart"), {
-  type: "line",
-  data: {
-    labels: ["Mon", "Tue", "Wed", "Thu", "Fri"],
-    datasets: [{
-      label: "PM2.5 Trend",
-      data: [40, 60, 55, 80, 75],
-      borderColor: "#1dd1a1",
-      tension: 0.4
-    }]
-  },
-  options: {
-    plugins: { legend: { labels: { color: "white" } } },
-    scales: {
-      x: { ticks: { color: "white" } },
-      y: { ticks: { color: "white" } }
-    }
+async function loadDashboardTrend() {
+  const chart = document.getElementById("trendChart");
+  try {
+    const response = await fetch("/api/trend?city=Delhi");
+    if (!response.ok) throw new Error("Missing history");
+    const { history, source } = await response.json();
+    const week = history.slice(-7);
+    new Chart(chart, {
+      type: "line",
+      data: {
+        labels: week.map(day => day.date),
+        datasets: [{ label: `Delhi AQI · ${source}`, data: week.map(day => day.aqi),
+                     borderColor: "#1dd1a1", tension: 0.4 }]
+      },
+      options: { color: "white" }
+    });
+  } catch {
+    chart.replaceWith("Historical trend unavailable.");
   }
-});
+}
 
 /***********************
  LIVE POLLUTION FROM BACKEND
@@ -99,7 +101,7 @@ async function fetchBackendPollution(city = "delhi") {
 
     const unit = data.source === "WAQI" ? "AQI" : "µg/m³";
     document.getElementById("aqiSource").textContent = data.source;
-    document.getElementById("coUnit").textContent = unit;
+    document.querySelectorAll(".pollutant-value small").forEach(label => { label.textContent = unit; });
     // Dashboard cards
     document.getElementById("pm25").innerText = data.pm25 + " " + unit;
     document.getElementById("co2").innerText  = data.co   + " " + unit;
@@ -175,8 +177,12 @@ async function getAirQualityGraph() {
       return;
     }
 
-    // Show data source to user
-    console.log(`📊 Data source: ${data.source}`);
+    const week = data.history.slice(-7);
+    document.getElementById("graphCity").textContent = data.city;
+    document.getElementById("graphSource").textContent = data.source;
+    document.getElementById("graphLatest").textContent = week.at(-1).aqi;
+    document.getElementById("graphMean").textContent =
+      (week.reduce((sum, day) => sum + day.aqi, 0) / week.length).toFixed(1);
 
     const historyLabels  = data.history.map(d => d.date);
     const forecastLabels = data.forecast.map(d => "📈 " + d.date);
@@ -206,7 +212,7 @@ async function getAirQualityGraph() {
             pointRadius: 4
           },
           {
-            label: "ML Predicted AQI (Next 7 Days)",
+            label: "Demo projection · global training data",
             data:  mlData,
             borderColor: "#ff6b6b",
             borderDash: [6, 3],
@@ -314,12 +320,10 @@ async function getAQI() {
   if (risk > 100)           risk  = 100;
 
   document.getElementById("resultCard").style.display = "block";
-  document.getElementById("riskScore").innerText      = risk + "% Health Risk";
+  document.getElementById("riskScore").innerText      = risk + "/100 · illustrative score";
 
-  let advice = "Air quality is acceptable.";
-  if (risk > 70)      advice = "⚠️ High risk! Avoid outdoor activities.";
-  else if (risk > 40) advice = "🟡 Moderate risk. Wear a mask outdoors.";
-  document.getElementById("healthAdvice").innerText = advice;
+  document.getElementById("healthAdvice").innerText =
+    "This demo score is not a probability of illness. Check local air-quality guidance.";
 
   if (healthChart) healthChart.destroy();
   healthChart = new Chart(document.getElementById("aqiChart"), {
@@ -348,6 +352,7 @@ async function getAQI() {
  INIT — runs on page load
 ************************/
 fetchBackendPollution();
+loadDashboardTrend();
 loadCityDropdown();
 loadSpreadMap();
 setInterval(fetchBackendPollution, 30000);
