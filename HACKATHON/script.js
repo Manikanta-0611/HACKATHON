@@ -97,10 +97,13 @@ async function fetchBackendPollution(city = "delhi") {
       return;
     }
 
+    const unit = data.source === "WAQI" ? "AQI" : "µg/m³";
+    document.getElementById("aqiSource").textContent = data.source;
+    document.getElementById("coUnit").textContent = unit;
     // Dashboard cards
-    document.getElementById("pm25").innerText = data.pm25 + " µg/m³";
-    document.getElementById("co2").innerText  = data.co   + " ppm";
-    document.getElementById("no2").innerText  = data.no2  + " µg/m³";
+    document.getElementById("pm25").innerText = data.pm25 + " " + unit;
+    document.getElementById("co2").innerText  = data.co   + " " + unit;
+    document.getElementById("no2").innerText  = data.no2  + " " + unit;
 
     // Home pollutant cards
     document.getElementById("pm25Card").innerText = data.pm25;
@@ -278,7 +281,9 @@ async function getWeather(city) {
   document.getElementById("condition").innerText       = data.current.condition.text;
   document.getElementById("humidity").innerText        = data.current.humidity + "%";
   document.getElementById("wind").innerText            = data.current.wind_kph + " kph";
-  document.getElementById("weatherIcon").src           = "https:" + data.current.condition.icon;
+  const icon = document.getElementById("weatherIcon");
+  icon.hidden = !data.current.condition.icon;
+  if (!icon.hidden) icon.src = "https:" + data.current.condition.icon;
 
   suggestionsBox.style.display = "none";
 }

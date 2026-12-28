@@ -34,9 +34,16 @@ class DashboardTests(unittest.TestCase):
     def test_no_credentials(self):
         os.environ.pop("WAQI_TOKEN")
         os.environ.pop("WEATHERAPI_KEY")
-        for path in ("/api/weather/current?q=Delhi", "/api/pollution", "/api/spread"):
-            self.assertEqual(self.client.get(path).status_code, 503)
-        self.fetch.assert_not_called()
+        self.fetch.return_value.json.side_effect = [
+            {"results":[{"name":"Delhi","latitude":28.6,"longitude":77.2}]},
+            {"current":{"temperature_2m":24,"weather_code":0}},
+            {"current":{"us_aqi":74,"pm2_5":15}},
+            [{"current":{"us_aqi":74}} for _ in range(6)]
+        ]
+        current = self.client.get("/api/weather/current?q=Delhi&aqi=yes").json["current"]
+        self.assertEqual(current["temp_c"], 24)
+        self.assertEqual(current["air_quality"]["us-epa-index"], 2)
+        self.assertEqual(len(self.client.get("/api/spread").json), 6)
 
     def test_weather(self):
         self.fetch.return_value.json.return_value = [{"name": "Delhi"}]

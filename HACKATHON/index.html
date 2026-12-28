@@ -104,7 +104,7 @@
       </div>
       <div class="pollutant-value">
         <span id="coCard">--</span>
-        <small>ppm</small>
+        <small id="coUnit">µg/m³</small>
       </div>
     </div>
 
@@ -147,7 +147,7 @@
     <div class="aqi-card">
       <h3>City Average AQI</h3>
       <h2 id="aqiValue">--</h2>
-      <p id="aqiStatus"></p>
+      <p id="aqiStatus"></p><small id="aqiSource"></small>
     </div>
   </section>
   
@@ -331,6 +331,8 @@
 </div>
 
 <footer class="footer">
+  <p>Weather and modeled air quality via <a href="https://open-meteo.com/">Open-Meteo</a> and
+  <a href="https://atmosphere.copernicus.eu/">CAMS</a> when station keys are absent.</p>
   © 2026 VPIG | Virtual Pollution Intelligence Grid
 </footer>
 </section>

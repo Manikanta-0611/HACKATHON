@@ -1,4 +1,10 @@
 import csv
+import sys
+from functools import lru_cache
+from time import monotonic
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(errors="replace")
 import os
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -38,7 +44,7 @@ def load_dataset():
         print(f"✅ Dataset loaded: {len(df)} rows")
         cities = sorted(list(set(r["City"] for r in df)))
         print(f"✅ Cities found: {cities}")
-    except Exception:
+    except Exception as e:
         import traceback
         traceback.print_exc()
         print(f"❌ Dataset load failed: {e}")
@@ -72,12 +78,76 @@ def provider_json(url, params):
         raise ProviderError(502) from None
 
 
+def places(query, count=1):
+    data = provider_json("https://geocoding-api.open-meteo.com/v1/search",
+                         {"name": query, "count": count, "language": "en"})
+    return data.get("results", [])
+
+
+def coordinates(query):
+    matches = places(query)
+    if not matches:
+        raise ProviderError(404)
+    place = matches[0]
+    return place, {"latitude": place["latitude"], "longitude": place["longitude"]}
+
+
+@lru_cache(maxsize=128)
+def air_at(lat, lon, time_bucket):
+    # Share the same result across the map, dashboard and weather card for ten minutes.
+    data = provider_json("https://air-quality-api.open-meteo.com/v1/air-quality", {
+        "latitude": lat, "longitude": lon,
+        "current": "us_aqi,pm2_5,pm10,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone",
+    }).get("current") or {}
+    if not isinstance(data.get("us_aqi"), (int, float)):
+        raise ProviderError(502)
+    return data
+
+
+def open_air(coords):
+    return air_at(coords["latitude"], coords["longitude"], int(monotonic() // 600))
+
+
+def open_weather(kind, query):
+    if kind == "search":
+        return jsonify([{"name": p["name"], "country": p.get("country", "")}
+                        for p in places(query, 8)])
+    place, coords = coordinates(query)
+    values = provider_json("https://api.open-meteo.com/v1/forecast", {
+        **coords, "current": "temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code"
+    }).get("current") or {}
+    if values.get("temperature_2m") is None:
+        raise ProviderError(502)
+    code = values.get("weather_code")
+    condition = next((label for codes, label in [
+        ([0], "Clear"), ([1, 2, 3], "Cloudy"), ([45, 48], "Fog"),
+        (range(51, 58), "Drizzle"), (range(61, 68), "Rain"),
+        (range(71, 78), "Snow"), (range(80, 87), "Showers"),
+        ([95, 96, 99], "Thunderstorms")] if code in codes), "Weather")
+    current = dict(temp_c=values["temperature_2m"], humidity=values.get("relative_humidity_2m"),
+                   wind_kph=values.get("wind_speed_10m"), condition={"text": condition, "icon": None})
+    if request.args.get("aqi") == "yes":
+        air = open_air(coords)
+        index = 1 + sum(air["us_aqi"] > n for n in (50, 100, 150, 200, 300))
+        current["air_quality"] = {"us-epa-index": index, "pm2_5": air.get("pm2_5"),
+            "pm10": air.get("pm10"), "co": air.get("carbon_monoxide"), "o3": air.get("ozone"),
+            "no2": air.get("nitrogen_dioxide"), "so2": air.get("sulphur_dioxide")}
+    return jsonify(location={"name": place["name"], "country": place.get("country", "")},
+                   current=current, source="Open-Meteo")
+
+
 def fetch_waqi(city):
     token = os.getenv("WAQI_TOKEN")
-    if not token:
-        raise ProviderError(503)
     if not city.strip() or len(city) > 100 or city in {".", ".."}:
         return None
+    if not token:
+        place, coords = coordinates(city)
+        air = open_air(coords)
+        fields = {"pm25":"pm2_5", "pm10":"pm10", "co":"carbon_monoxide",
+                  "no2":"nitrogen_dioxide", "so2":"sulphur_dioxide", "o3":"ozone"}
+        return {"city": {"name": place["name"]}, "aqi": air["us_aqi"],
+                "source": "Open-Meteo / CAMS (modeled)",
+                "iaqi": {k: {"v": air[v]} for k,v in fields.items() if air.get(v) is not None}}
     data = provider_json("https://api.waqi.info/feed/" + quote(city, safe="") + "/", {"token": token})
     if not isinstance(data, dict) or data.get("status") != "ok":
         return None
@@ -94,7 +164,7 @@ def weather(kind):
         return jsonify(error="Invalid weather request."), 400
     key = os.getenv("WEATHERAPI_KEY")
     if not key:
-        raise ProviderError(503)
+        return open_weather(kind, query)
     params = {"key": key, "q": query}
     if kind == "current":
         params["aqi"] = "yes" if request.args.get("aqi") == "yes" else "no"
@@ -220,6 +290,7 @@ def pollution_data():
         "no2":      iaqi.get("no2",  {}).get("v", "--"),
         "so2":      iaqi.get("so2",  {}).get("v", "--"),
         "o3":       iaqi.get("o3",   {}).get("v", "--"),
+        "source": data.get("source", "WAQI"),
         "severity": get_severity(aqi)
     })
 
@@ -294,8 +365,22 @@ def spread_data():
         "Hyderabad": {"lat": 17.3850, "lon": 78.4867},
     }
     results = []
-    for city_name, coords in CITIES.items():
-        data = fetch_waqi(city_name)
+    if not os.getenv("WAQI_TOKEN"):
+        batch = provider_json("https://air-quality-api.open-meteo.com/v1/air-quality", {
+            "latitude": ",".join(str(c["lat"]) for c in CITIES.values()),
+            "longitude": ",".join(str(c["lon"]) for c in CITIES.values()), "current": "us_aqi"})
+        if not isinstance(batch, list) or len(batch) != len(CITIES):
+            raise ProviderError(502)
+    else:
+        batch = None
+    for i, (city_name, coords) in enumerate(CITIES.items()):
+        if batch:
+            value = (batch[i].get("current") or {}).get("us_aqi")
+            if value is None:
+                continue
+            data = {"aqi": value}
+        else:
+            data = fetch_waqi(city_name)
         if data:
             aqi = data.get("aqi", 0)
             results.append({

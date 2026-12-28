@@ -27,9 +27,9 @@ python -m pip install -r requirements.txt
 python train_model.py
 ```
 
-Copy [.env.example](backend/.env.example) to `backend/.env`. Set `WAQI_TOKEN` and `WEATHERAPI_KEY` to newly issued values, or supply them through the server environment. Never put them in browser code. Restart Flask after changing keys.
+Optional for station data. Copy [.env.example](backend/.env.example) to `backend/.env`. Set `WAQI_TOKEN` and `WEATHERAPI_KEY` to newly issued values, or supply them through the server environment. Never put them in browser code. Restart Flask after changing keys.
 
-Run `python app.py` and open [the dashboard](http://127.0.0.1:5000/). Flask serves both the site and the API. The client loads Chart.js and Leaflet from CDNs. Without keys, the local dataset and trained model still work for supported cities. Live endpoints return 503 until configured.
+Run `python app.py` and open [the dashboard](http://127.0.0.1:5000/). Flask serves both the site and the API. The client loads Chart.js and Leaflet from CDNs. Without keys, the local dataset and trained model still work for supported cities. When the original keys are absent, city search, weather and modeled US AQI use [Open-Meteo](https://open-meteo.com/) and [CAMS](https://atmosphere.copernicus.eu/). Modeled estimates differ from station readings. The saved model requires scikit-learn 1.8.0.
 
 Run `python -m unittest test_app` from the backend folder after training. The tests use mocked providers. For public hosting, limit access to the live endpoints and redact query strings in outbound HTTP logs.
 
